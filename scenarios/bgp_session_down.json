@@ -1,0 +1,31 @@
+{
+  "devices": {
+    "core-rtr-1": { "role": "core-router", "mgmt_ip": "10.20.0.1" },
+    "edge-rtr-1": { "role": "core-router", "mgmt_ip": "10.20.0.254" }
+  },
+  "links": [
+    { "a": "core-rtr-1", "a_intf": "Gi0/0/1", "b": "edge-rtr-1", "b_intf": "Gi0/0/0", "status": "up" }
+  ],
+  "interfaces": {
+    "core-rtr-1": { "Gi0/0/1": { "status": "up" } },
+    "edge-rtr-1": { "Gi0/0/0": { "status": "up" } }
+  },
+  "bgp_peers": [
+    {
+      "device": "edge-rtr-1",
+      "local_as": 65010,
+      "peer_as": 64512,
+      "peer_ip": "198.51.100.2",
+      "state": "Idle"
+    }
+  ],
+  "syslogs": [
+    "%BGP-5-ADJCHANGE: neighbor 198.51.100.2 Down Admin. Shutdown"
+  ],
+  "incident": {
+    "id": "INC-2008",
+    "description": "External internet egress over edge-rtr-1 is down.",
+    "src_device": "core-rtr-1",
+    "dst_device": "edge-rtr-1"
+  }
+}

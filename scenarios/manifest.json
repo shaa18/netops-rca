@@ -1,0 +1,100 @@
+{
+  "scenarios": [
+    {
+      "id": "healthy_campus",
+      "title": "Healthy multi-hop campus baseline",
+      "file": "healthy_campus.json",
+      "query": "Routine connectivity check from employee segment to app tier.",
+      "expected_categories": [],
+      "expected_primary_category": null
+    },
+    {
+      "id": "trunk_missing_vlan",
+      "title": "Trunk missing VLAN 20 on access uplink",
+      "file": "trunk_missing_vlan.json",
+      "query": "VLAN 20 server hosts lost reachability to core gateway.",
+      "expected_categories": ["trunk_missing_vlan"],
+      "expected_primary_category": "trunk_missing_vlan"
+    },
+    {
+      "id": "vlan_undefined",
+      "title": "Access port assigned to undefined VLAN",
+      "file": "vlan_undefined.json",
+      "query": "New branch workstation cannot get traffic past access switch.",
+      "expected_categories": ["vlan_undefined", "trunk_missing_vlan"],
+      "expected_primary_category": "vlan_undefined"
+    },
+    {
+      "id": "interface_down",
+      "title": "Router subinterface administratively down",
+      "file": "interface_down.json",
+      "query": "Server subnet 10.20.20.0/24 is unreachable from employee laptops.",
+      "expected_categories": ["interface_status"],
+      "expected_primary_category": "interface_status"
+    },
+    {
+      "id": "subnet_mismatch",
+      "title": "Wrong gateway subnet with config drift diff",
+      "file": "subnet_mismatch.json",
+      "query": "Users in VLAN 10 cannot reach default gateway after maintenance.",
+      "expected_categories": ["subnet_mismatch"],
+      "expected_primary_category": "subnet_mismatch"
+    },
+    {
+      "id": "missing_gateway",
+      "title": "Missing router gateway for VLAN 20",
+      "file": "missing_gateway.json",
+      "query": "VLAN 20 hosts can ping each other locally but nothing external.",
+      "expected_categories": ["missing_gateway"],
+      "expected_primary_category": "missing_gateway"
+    },
+    {
+      "id": "encapsulation_mismatch",
+      "title": "802.1Q encapsulation VLAN mismatch",
+      "file": "encapsulation_mismatch.json",
+      "query": "Inter-VLAN routing fails specifically for VLAN 20.",
+      "expected_categories": ["encapsulation_mismatch"],
+      "expected_primary_category": "encapsulation_mismatch"
+    },
+    {
+      "id": "ospf_neighbor_down",
+      "title": "OSPF neighbor stuck in EXSTART (with show output)",
+      "file": "ospf_neighbor_down.json",
+      "query": "East campus routes disappeared from core routing table.",
+      "expected_categories": ["ospf_neighbor_down"],
+      "expected_primary_category": "ospf_neighbor_down"
+    },
+    {
+      "id": "bgp_session_down",
+      "title": "BGP peering session in Idle state",
+      "file": "bgp_session_down.json",
+      "query": "External egress traffic failing over edge-rtr-1.",
+      "expected_categories": ["bgp_session_down"],
+      "expected_primary_category": "bgp_session_down"
+    },
+    {
+      "id": "acl_drop",
+      "title": "Firewall ACL blocking TCP/443 with config diff",
+      "file": "acl_drop.json",
+      "query": "Employees get timeouts connecting to app-srv-1 on port 443.",
+      "expected_categories": ["acl_drop"],
+      "expected_primary_category": "acl_drop"
+    },
+    {
+      "id": "mtu_mismatch",
+      "title": "Core link MTU mismatch (1500 vs 9000)",
+      "file": "mtu_mismatch.json",
+      "query": "Small pings succeed but large transfers and HTTPS hang.",
+      "expected_categories": ["mtu_mismatch"],
+      "expected_primary_category": "mtu_mismatch"
+    },
+    {
+      "id": "multi_fault_outage",
+      "title": "Multi-fault outage (trunk + ACL + OSPF + drift)",
+      "file": "multi_fault_outage.json",
+      "query": "Major incident: employees cannot reach app-srv-1 over 443 after change window.",
+      "expected_categories": ["trunk_missing_vlan", "ospf_neighbor_down", "acl_drop"],
+      "expected_primary_category": "trunk_missing_vlan"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "devices": {
+    "emp-host-1": { "role": "client", "mgmt_ip": "10.20.10.15" },
+    "acc-sw-1": { "role": "access-switch", "mgmt_ip": "10.20.0.11" },
+    "core-rtr-1": { "role": "core-router", "mgmt_ip": "10.20.0.1" },
+    "app-srv-1": { "role": "server", "mgmt_ip": "10.20.20.50" }
+  },
+  "links": [
+    { "a": "emp-host-1", "a_intf": "eth0", "b": "acc-sw-1", "b_intf": "Gi0/2", "status": "up" },
+    { "a": "acc-sw-1", "a_intf": "Gi0/1", "b": "core-rtr-1", "b_intf": "Gi0/0/0", "status": "up" },
+    { "a": "core-rtr-1", "a_intf": "Gi0/0/1", "b": "app-srv-1", "b_intf": "eth0", "status": "up" }
+  ],
+  "vlans": {
+    "10": { "id": 10, "name": "EMPLOYEES", "subnet": "10.20.10.0/24" },
+    "20": { "id": 20, "name": "APP_SERVERS", "subnet": "10.20.20.0/24" }
+  },
+  "interfaces": {
+    "acc-sw-1": {
+      "Gi0/1": { "mode": "trunk", "allowed_vlans": [10, 20], "status": "up" },
+      "Gi0/2": { "mode": "access", "vlan": 10, "status": "up" },
+      "Gi0/3": { "mode": "access", "vlan": 20, "status": "up" }
+    },
+    "core-rtr-1": {
+      "Gi0/0/0.10": { "vlan": 10, "encapsulation_vlan": 10, "ip_address": "10.20.99.1/24", "status": "up" },
+      "Gi0/0/0.20": { "vlan": 20, "encapsulation_vlan": 20, "ip_address": "10.20.20.1/24", "status": "up" }
+    }
+  },
+  "config_snapshots": {
+    "core-rtr-1": {
+      "baseline": "interface Gi0/0/0.10\n encapsulation dot1Q 10\n ip address 10.20.10.1 255.255.255.0",
+      "current": "interface Gi0/0/0.10\n encapsulation dot1Q 10\n ip address 10.20.99.1 255.255.255.0"
+    }
+  },
+  "incident": {
+    "id": "INC-2004",
+    "description": "VLAN 10 clients report gateway unreachable after maintenance window.",
+    "src_device": "emp-host-1",
+    "dst_device": "app-srv-1"
+  }
+}

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetOps RCA</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #2a313c;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #4c9aff;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --bad: #f85149;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 0.2px; }
+    header .sub { color: var(--muted); font-size: 12px; }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.1); }
+    .badge.bad { color: var(--bad); border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.1); }
+    .badge.warn { color: var(--warn); border-color: rgba(210,153,34,.4); background: rgba(210,153,34,.1); }
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      max-width: 1320px;
+      margin: 18px auto;
+      padding: 0 20px 40px;
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    select, textarea, input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    textarea { font-family: var(--mono); font-size: 12px; min-height: 76px; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: #0b1220;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.ok { background: var(--ok); color: #061409; }
+    button.bad { background: var(--bad); color: #fff; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 5px 10px;
+      font-weight: 500;
+    }
+    .tab.active { color: var(--text); border-color: var(--border); background: var(--bg); }
+    .topo-wrap {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+    svg text { font-family: var(--mono); font-size: 11px; fill: var(--text); }
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      margin: 6px 0;
+      white-space: pre-wrap;
+    }
+    .diff-add { color: var(--ok); }
+    .diff-del { color: var(--bad); }
+    .item {
+      border-left: 3px solid var(--border);
+      padding: 6px 10px;
+      margin: 8px 0;
+      background: rgba(255,255,255,0.02);
+      border-radius: 0 4px 4px 0;
+      font-size: 13px;
+    }
+    .item.bad { border-left-color: var(--bad); }
+    .item.ok { border-left-color: var(--ok); }
+    .item.warn { border-left-color: var(--warn); }
+    .run-item {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .run-item:hover { border-color: var(--accent); }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>NetOps RCA</h1>
+      <div class="sub">Evidence-verified network &amp; incident troubleshooting (synthetic lab data)</div>
+    </div>
+    <span id="healthBadge" class="badge">checking...</span>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="card">
+        <h2>Run Investigation</h2>
+        <div class="tabs">
+          <button class="tab active" data-mode="scenario" onclick="switchInput('scenario')">Scenario</button>
+          <button class="tab" data-mode="cli" onclick="switchInput('cli')">Raw Show</button>
+        </div>
+
+        <div id="scenarioPane">
+          <label for="scenarioSelect">Synthetic Incident</label>
+          <select id="scenarioSelect"></select>
+          <label for="queryInput">Operator Query</label>
+          <textarea id="queryInput" placeholder="Describe the symptom..."></textarea>
+          <div class="row" style="margin-top:12px;">
+            <button onclick="runScenario()">Run Diagnosis</button>
+            <label style="margin:0; display:flex; gap:5px; align-items:center;">
+              <input type="checkbox" id="offlineToggle" /> Offline mode
+            </label>
+          </div>
+        </div>
+
+        <div id="cliPane" class="hidden">
+          <label for="cliDevice">Device Name</label>
+          <input id="cliDevice" type="text" value="edge-rtr-1" />
+          <label for="cliCmd">Command</label>
+          <select id="cliCmd">
+            <option value="show ip interface brief">show ip interface brief</option>
+            <option value="show ip ospf neighbor">show ip ospf neighbor</option>
+            <option value="show vlan brief">show vlan brief</option>
+            <option value="show interfaces trunk">show interfaces trunk</option>
+            <option value="show access-lists">show access-lists</option>
+          </select>
+          <label for="cliOutput">Command Output</label>
+          <textarea id="cliOutput" style="min-height:110px;" placeholder="Paste synthetic show output..."></textarea>
+          <div style="margin-top:10px;">
+            <button onclick="parseCli()">Parse &amp; Check</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Recent Runs (SQLite Audit)</h2>
+        <div id="runsList" class="muted">No runs yet.</div>
+      </div>
+    </aside>
+
+    <main>
+      <div id="emptyState" class="card">
+        <p class="muted" style="margin:0;">Select a synthetic scenario and click <strong>Run Diagnosis</strong> to trace the topology, verify evidence, simulate the fix, and review approval controls.</p>
+      </div>
+
+      <div id="cliResultCard" class="card hidden">
+        <h2>Parsed Show Output</h2>
+        <div id="cliIssues"></div>
+        <pre id="cliParsed"></pre>
+      </div>
+
+      <div id="reportArea" class="hidden">
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <h2 style="margin:0;">Summary &amp; Guardrail Status</h2>
+            <div class="row">
+              <span id="modeBadge" class="badge"></span>
+              <span id="confBadge" class="badge"></span>
+              <span id="verifyBadge" class="badge"></span>
+              <span id="approvalBadge" class="badge"></span>
+            </div>
+          </div>
+          <p id="summaryText" style="margin:0 0 8px; font-size:14px;"></p>
+          <div id="metaLine" class="muted"></div>
+          <div id="pathLine" class="muted" style="margin-top:4px; font-family:var(--mono);"></div>
+        </div>
+
+        <div class="card">
+          <h2>Topology Map</h2>
+          <div class="topo-wrap">
+            <svg id="topoSvg" width="100%" height="250" viewBox="0 0 760 250"></svg>
+          </div>
+          <div class="muted" style="margin-top:6px;">Red = impacted device/link &nbsp;|&nbsp; Blue dashed = traced incident path</div>
+        </div>
+
+        <div class="card">
+          <h2>Findings &amp; Runbook Citations</h2>
+          <div id="findingsList"></div>
+          <div id="symptomsBox" style="margin-top:12px;"></div>
+          <div id="runbooksBox" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card hidden" id="diffCard">
+          <h2>Config Drift Diff (baseline vs current)</h2>
+          <pre id="diffPre"></pre>
+        </div>
+
+        <div class="card">
+          <h2>Advisory Remediation &amp; Dry-Run Simulation</h2>
+          <div id="dryRunBox"></div>
+          <div id="stepsBox"></div>
+          <div id="approvalControls" class="hidden" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <div class="row">
+              <button class="ok" onclick="submitApproval('approved')">Approve Plan</button>
+              <button class="bad" onclick="submitApproval('rejected')">Reject Plan</button>
+              <span class="muted">Human-in-the-loop gate — no commands are executed automatically.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Execution Trace</h2>
+          <div id="traceBox"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let scenarios = [];
+    let currentRunId = null;
+
+    async function api(url, opts) {
+      const r = await fetch(url, opts);
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+    }
+
+    function switchInput(mode) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+      document.getElementById("scenarioPane").classList.toggle("hidden", mode !== "scenario");
+      document.getElementById("cliPane").classList.toggle("hidden", mode !== "cli");
+    }
+
+    async function init() {
+      try {
+        const h = await api("/api/health");
+        const b = document.getElementById("healthBadge");
+        b.textContent = h.llm_enabled ? `LLM: ${h.llm_provider} (${h.model})` : "Mode: deterministic offline";
+        b.classList.add(h.llm_enabled ? "ok" : "warn");
+      } catch { document.getElementById("healthBadge").textContent = "API offline"; }
+
+      scenarios = await api("/api/scenarios");
+      const sel = document.getElementById("scenarioSelect");
+      sel.innerHTML = scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join("");
+      sel.onchange = () => {
+        const picked = scenarios.find(s => s.id === sel.value);
+        document.getElementById("queryInput").value = picked ? picked.default_query : "";
+      };
+      if (scenarios.length) sel.onchange();
+      await loadRuns();
+    }
+
+    async function runScenario() {
+      const scenario_id = document.getElementById("scenarioSelect").value;
+      const query = document.getElementById("queryInput").value;
+      const offline = document.getElementById("offlineToggle").checked;
+      document.getElementById("cliResultCard").classList.add("hidden");
+      const data = await api("/api/diagnose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario_id, query, offline }),
+      });
+      renderReport(data.report, data.state);
+      await loadRuns();
+    }
+
+    async function parseCli() {
+      const device = document.getElementById("cliDevice").value.trim() || "device-1";
+      const cmd = document.getElementById("cliCmd").value;
+      const out = document.getElementById("cliOutput").value;
+      const data = await api("/api/parse-show", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device, raw_outputs: { [cmd]: out } }),
+      });
+      document.getElementById("emptyState").classList.add("hidden");
+      document.getElementById("reportArea").classList.add("hidden");
+      const card = document.getElementById("cliResultCard");
+      card.classList.remove("hidden");
+      document.getElementById("cliIssues").innerHTML = data.issues.length
+        ? data.issues.map(i => `<div class="item bad"><strong>${esc(i.category)}</strong> — ${esc(i.description)}</div>`).join("")
+        : `<div class="item ok">No obvious faults found in parsed output.</div>`;
+      document.getElementById("cliParsed").textContent = JSON.stringify(data.parsed, null, 2);
+    }
+
+    async function loadRuns() {
+      const runs = await api("/api/runs?limit=10");
+      const box = document.getElementById("runsList");
+      if (!runs.length) { box.innerHTML = `<span class="muted">No runs yet.</span>`; return; }
+      box.innerHTML = runs.map(r => `
+        <div class="run-item" onclick="openRun('${esc(r.run_id)}')">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${esc(r.scenario_id || "custom")}</strong>
+            <span class="badge ${r.approval_status === 'approved' ? 'ok' : r.approval_status === 'rejected' ? 'bad' : ''}">${esc(r.approval_status)}</span>
+          </div>
+          <div class="muted">${esc(r.issue_count)} issue(s) · ${esc(r.latency_ms)} ms · ${esc(r.mode)}</div>
+        </div>
+      `).join("");
+    }
+
+    async function openRun(runId) {
+      const detail = await api(`/api/runs/${runId}`);
+      let state = null;
+      if (detail.scenario_id) {
+        const s = await api(`/api/scenarios/${detail.scenario_id}`);
+        state = s.state;
+      }
+      renderReport(detail.report, state);
+    }
+
+    async function submitApproval(decision) {
+      if (!currentRunId) return;
+      const updated = await api(`/api/runs/${currentRunId}/approval`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision, operator: "oncall-engineer" }),
+      });
+      renderApprovalBadge(updated.report.approval_status);
+      await loadRuns();
+    }
+
+    function renderApprovalBadge(status) {
+      const b = document.getElementById("approvalBadge");
+      b.textContent = `approval: ${status}`;
+      b.className = "badge " + (status === "approved" ? "ok" : status === "rejected" ? "bad" : status === "pending" ? "warn" : "");
+      document.getElementById("approvalControls").classList.toggle("hidden", status === "not_required");
+    }
+
+    function renderTopology(state, report) {
+      const svg = document.getElementById("topoSvg");
+      if (!state || !state.devices) { svg.innerHTML = ""; return; }
+      const devs = Object.keys(state.devices);
+      const impacted = new Set((report.confirmed_findings || []).map(f => f.device).filter(Boolean));
+      const pathNodes = report.path_trace || [];
+      const pathPairs = new Set();
+      for (let i = 0; i < pathNodes.length - 1; i++) {
+        pathPairs.add(`${pathNodes[i]}|${pathNodes[i+1]}`);
+        pathPairs.add(`${pathNodes[i+1]}|${pathNodes[i]}`);
+      }
+
+      // Simple role-based columns so the graph stays readable without heavy layout libs.
+      const tier = id => {
+        const r = (state.devices[id].role || "").toLowerCase();
+        if (r.includes("host") || r.includes("client") || r.includes("server")) return id.includes("srv") || r.includes("app") ? 4 : 0;
+        if (r.includes("access")) return 1;
+        if (r.includes("dist")) return 2;
+        if (r.includes("fw") || r.includes("firewall")) return 2;
+        if (r.includes("core") || r.includes("router")) return 3;
+        return 2;
+      };
+      const cols = {};
+      devs.forEach(d => { const c = tier(d); (cols[c] ||= []).push(d); });
+      const activeCols = Object.keys(cols).map(Number).sort((a,b) => a-b);
+      const pos = {};
+      activeCols.forEach((c, ci) => {
+        const x = activeCols.length === 1 ? 380 : 90 + (ci * 580) / (activeCols.length - 1);
+        const list = cols[c];
+        list.forEach((d, ri) => {
+          const y = list.length === 1 ? 125 : 55 + (ri * 140) / (list.length - 1);
+          pos[d] = { x, y };
+        });
+      });
+
+      let out = "";
+      (state.links || []).forEach(l => {
+        const p1 = pos[l.a], p2 = pos[l.b];
+        if (!p1 || !p2) return;
+        const down = String(l.status || "up").toLowerCase() !== "up";
+        const onPath = pathPairs.has(`${l.a}|${l.b}`);
+        const color = down ? "#f85149" : onPath ? "#4c9aff" : "#3b434f";
+        const dash = onPath && !down ? 'stroke-dasharray="6,4"' : "";
+        out += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${color}" stroke-width="${onPath || down ? 3 : 2}" ${dash} />`;
+      });
+
+      devs.forEach(d => {
+        const p = pos[d];
+        const bad = impacted.has(d);
+        const stroke = bad ? "#f85149" : pathNodes.includes(d) ? "#4c9aff" : "#444c56";
+        out += `<rect x="${p.x - 52}" y="${p.y - 22}" width="104" height="44" rx="8" fill="#161b22" stroke="${stroke}" stroke-width="2" />`;
+        out += `<text x="${p.x}" y="${p.y - 2}" text-anchor="middle" font-weight="600">${esc(d)}</text>`;
+        out += `<text x="${p.x}" y="${p.y + 13}" text-anchor="middle" fill="#8b949e" font-size="10">${esc(state.devices[d].role || "device")}</text>`;
+      });
+      svg.innerHTML = out;
+    }
+
+    function renderReport(report, state) {
+      currentRunId = report.run_id;
+      document.getElementById("emptyState").classList.add("hidden");
+      document.getElementById("cliResultCard").classList.add("hidden");
+      document.getElementById("reportArea").classList.remove("hidden");
+
+      document.getElementById("summaryText").textContent = report.summary;
+      document.getElementById("metaLine").textContent = `Run ${report.run_id} · ${report.latency_ms} ms` +
+        (report.token_usage && report.token_usage.prompt_tokens ? ` · ${report.token_usage.prompt_tokens + report.token_usage.completion_tokens} tokens` : "");
+      document.getElementById("pathLine").textContent = report.path_trace && report.path_trace.length
+        ? `Path: ${report.path_trace.join(" → ")}`
+        : "";
+
+      document.getElementById("modeBadge").textContent = `mode: ${report.mode}`;
+      const cb = document.getElementById("confBadge");
+      cb.textContent = `confidence: ${report.confidence}`;
+      cb.className = "badge " + (report.confidence === "high" ? "ok" : report.confidence === "medium" ? "warn" : "bad");
+      const vb = document.getElementById("verifyBadge");
+      vb.textContent = report.verification.approved ? "verifier: APPROVED" : "verifier: REJECTED";
+      vb.className = "badge " + (report.verification.approved ? "ok" : "bad");
+      renderApprovalBadge(report.approval_status);
+
+      renderTopology(state, report);
+
+      const fBox = document.getElementById("findingsList");
+      fBox.innerHTML = report.confirmed_findings.length
+        ? report.confirmed_findings.map(f => `
+            <div class="item bad">
+              <strong>${esc(f.category)}</strong>${f.device ? ` · ${esc(f.device)}${f.interface ? `:${esc(f.interface)}` : ""}` : ""}
+              <div>${esc(f.description)}</div>
+              ${f.runbook_ref ? `<div class="muted">Runbook: ${esc(f.runbook_ref)}</div>` : ""}
+            </div>
+          `).join("")
+        : `<div class="item ok">No configuration or protocol faults confirmed.</div>`;
+
+      document.getElementById("symptomsBox").innerHTML = report.observed_symptoms.length
+        ? `<div class="muted">Observed symptoms</div>` + report.observed_symptoms.map(s => `<div class="item warn">${esc(s)}</div>`).join("")
+        : "";
+
+      document.getElementById("runbooksBox").innerHTML = report.runbook_citations.length
+        ? `<div class="muted">Referenced runbooks (BM25)</div>` + report.runbook_citations.map(r => `<div class="item"><strong>${esc(r.ref)}</strong> — ${esc(r.title)}</div>`).join("")
+        : "";
+
+      const diffCard = document.getElementById("diffCard");
+      if (report.config_diff) {
+        diffCard.classList.remove("hidden");
+        document.getElementById("diffPre").innerHTML = report.config_diff.split("\n").map(line => {
+          if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="diff-add">${esc(line)}</span>`;
+          if (line.startsWith("-") && !line.startsWith("---")) return `<span class="diff-del">${esc(line)}</span>`;
+          return esc(line);
+        }).join("\n");
+      } else {
+        diffCard.classList.add("hidden");
+      }
+
+      const drBox = document.getElementById("dryRunBox");
+      if (report.dry_run) {
+        const dr = report.dry_run;
+        drBox.innerHTML = `<div class="item ${dr.passed ? 'ok' : 'warn'}">
+          <strong>Simulated Dry-Run:</strong> ${dr.before_issue_count} → ${dr.after_issue_count} issue(s)
+          ${dr.resolved_categories.length ? `· resolved: ${esc(dr.resolved_categories.join(", "))}` : ""}
+          ${dr.new_issues_introduced.length ? `· NEW issues: ${esc(dr.new_issues_introduced.join(", "))}` : ""}
+        </div>`;
+      } else {
+        drBox.innerHTML = "";
+      }
+
+      const sBox = document.getElementById("stepsBox");
+      sBox.innerHTML = report.remediation_steps.length
+        ? report.remediation_steps.map(s => `
+            <div class="item">
+              <strong>Step ${s.step_id}: ${esc(s.category)}</strong>${s.device ? ` (${esc(s.device)}${s.interface ? ` ${esc(s.interface)}` : ""})` : ""}
+              <div class="muted" style="margin-top:4px;">Commands (advisory only)</div>
+              <pre>${esc(s.commands.join("\n"))}</pre>
+              <div class="muted">Rollback</div>
+              <pre>${esc(s.rollback_commands.join("\n"))}</pre>
+              <div class="muted">Post-check: ${esc(s.post_checks.join(" | "))}</div>
+            </div>
+          `).join("")
+        : `<span class="muted">No remediation steps required.</span>`;
+
+      document.getElementById("traceBox").innerHTML = report.trace.map(t =>
+        `<div class="item"><span class="badge">${esc(t.actor)}</span> <strong>${esc(t.action)}</strong> — ${esc(t.detail)} <span class="muted">(${esc(t.latency_ms)} ms)</span></div>`
+      ).join("");
+    }
+
+    init();
+  </script>
+</body>
+</html>

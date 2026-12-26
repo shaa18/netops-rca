@@ -1,0 +1,15 @@
+services:
+  netops-rca:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /data/netops_rca.db
+    volumes:
+      - rca-data:/data
+
+volumes:
+  rca-data:

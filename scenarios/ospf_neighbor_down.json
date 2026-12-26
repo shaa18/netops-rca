@@ -1,0 +1,38 @@
+{
+  "devices": {
+    "acc-sw-1": { "role": "access-switch", "mgmt_ip": "10.20.0.11" },
+    "dist-sw-1": { "role": "dist-switch", "mgmt_ip": "10.20.0.2" },
+    "core-rtr-1": { "role": "core-router", "mgmt_ip": "10.20.0.1" },
+    "east-rtr-1": { "role": "core-router", "mgmt_ip": "10.20.0.3" }
+  },
+  "links": [
+    { "a": "acc-sw-1", "a_intf": "Gi0/1", "b": "dist-sw-1", "b_intf": "Gi0/1", "status": "up" },
+    { "a": "dist-sw-1", "a_intf": "Gi0/2", "b": "core-rtr-1", "b_intf": "Gi0/0/0", "status": "up" },
+    { "a": "core-rtr-1", "a_intf": "Gi0/0/1", "b": "east-rtr-1", "b_intf": "Gi0/0/1", "status": "up" }
+  ],
+  "vlans": {
+    "10": { "id": 10, "name": "EMPLOYEES", "subnet": "10.20.10.0/24" }
+  },
+  "interfaces": {
+    "core-rtr-1": {
+      "Gi0/0/1": { "status": "up", "mtu": 1500 }
+    },
+    "east-rtr-1": {
+      "Gi0/0/1": { "status": "up", "mtu": 1500 }
+    }
+  },
+  "raw_show": {
+    "core-rtr-1": {
+      "show ip ospf neighbor": "Neighbor ID     Pri   State           Dead Time   Address         Interface\n10.20.0.3         1   EXSTART/DR      00:00:31    10.20.12.2      Gi0/0/1"
+    }
+  },
+  "syslogs": [
+    "%OSPF-5-ADJCHG: Process 1, Nbr 10.20.0.3 on Gi0/0/1 from EXSTART to DOWN, Too many retransmissions"
+  ],
+  "incident": {
+    "id": "INC-2007",
+    "description": "East campus subnets vanished from core routing table.",
+    "src_device": "acc-sw-1",
+    "dst_device": "east-rtr-1"
+  }
+}

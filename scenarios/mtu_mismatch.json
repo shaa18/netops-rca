@@ -1,0 +1,29 @@
+{
+  "devices": {
+    "emp-host-1": { "role": "client", "mgmt_ip": "10.20.10.15" },
+    "dist-sw-1": { "role": "dist-switch", "mgmt_ip": "10.20.0.2" },
+    "core-rtr-1": { "role": "core-router", "mgmt_ip": "10.20.0.1" },
+    "app-srv-1": { "role": "server", "mgmt_ip": "10.20.20.50" }
+  },
+  "links": [
+    { "a": "emp-host-1", "a_intf": "eth0", "b": "dist-sw-1", "b_intf": "Gi0/1", "status": "up" },
+    { "a": "dist-sw-1", "a_intf": "Gi0/2", "b": "core-rtr-1", "b_intf": "Gi0/0/0", "status": "up" },
+    { "a": "core-rtr-1", "a_intf": "Gi0/0/1", "b": "app-srv-1", "b_intf": "eth0", "status": "up" }
+  ],
+  "interfaces": {
+    "dist-sw-1": {
+      "Gi0/1": { "status": "up", "mtu": 1500 },
+      "Gi0/2": { "status": "up", "mtu": 9000 }
+    },
+    "core-rtr-1": {
+      "Gi0/0/0": { "status": "up", "mtu": 1500 },
+      "Gi0/0/1": { "status": "up", "mtu": 1500 }
+    }
+  },
+  "incident": {
+    "id": "INC-2010",
+    "description": "ICMP ping works but large HTTPS responses stall across dist-sw-1 to core-rtr-1.",
+    "src_device": "emp-host-1",
+    "dst_device": "app-srv-1"
+  }
+}
